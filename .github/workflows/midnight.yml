@@ -1,5 +1,5 @@
 # //Midnight Adjustment - after merging main into Midnight, build one ready-to-install ZIP.
-name: Retail package
+name: Dual-client package
 on:
   push:
     branches: [Midnight]
@@ -29,14 +29,18 @@ jobs:
           gh release download "$version" --repo neroxrw/foreverauras --pattern "ForeverAuras-$version.zip"
           python3 midnight_build.py "ForeverAuras-$version.zip"
       - name: Check Lua syntax and run upstream tests
+        env:
+          version: ${{ steps.prepare.outputs.version }}
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends luajit lua5.1
           find ForeverAuras* -type f -name '*.lua' -print0 | xargs -0 -n 1 luac5.1 -p
           luajit tests/run.lua
+          # //Midnight Adjustment - verify client selection in the packaged files.
+          python3 midnight_verify.py "ForeverAuras-$version.zip"
       - uses: actions/upload-artifact@v4
         with:
-          name: retail-zip
+          name: dual-client-zip
           path: MidnightAuras.zip
           if-no-files-found: error
   # //Midnight Adjustment - only the publishing job can write releases. No source code runs here.
@@ -48,16 +52,16 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: retail-zip
-      - name: Publish Retail download
+          name: dual-client-zip
+      - name: Publish dual-client download
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.build.outputs.version }}
         run: |
-          tag="retail-$VERSION-${GITHUB_SHA:0:8}"
+          tag="dual-$VERSION-${GITHUB_SHA:0:8}"
           test "$(gh api "repos/$GH_REPO/commits/Midnight" --jq .sha)" = "$GITHUB_SHA" || exit 0
           if gh release view "$tag" >/dev/null 2>&1; then exit 0; fi
           gh release create "$tag" MidnightAuras.zip --target "$GITHUB_SHA" --latest \
-            --title "MidnightAuras $VERSION · Retail 12.1.7 preview" \
-            --notes "Download MidnightAuras.zip below. Extract all five ForeverAuras folders together into _retail_/Interface/AddOns. Open /fa outside combat. This preview has automated checks only. [Update guide](https://github.com/$GH_REPO/blob/$GITHUB_SHA/MIDNIGHT.md)."
+            --title "MidnightAuras $VERSION · Retail 12.1.7 + Forever 1.60.1 preview" \
+            --notes "Download MidnightAuras.zip below. Extract all five ForeverAuras folders together into _retail_/Interface/AddOns and/or _forever_/Interface/AddOns. Use the same ZIP for both clients. Open /fa outside combat. This preview has automated checks only. [Update guide](https://github.com/$GH_REPO/blob/$GITHUB_SHA/MIDNIGHT.md)."
