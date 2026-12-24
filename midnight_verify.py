@@ -107,7 +107,11 @@ tinsert = table.insert
                     loaded.append(logical)
                     # //Midnight Adjustment - compare both versions after installation path mapping.
                     base = original + "/" + logical
-                    wanted = stock.read(base) if forever else Path(base).read_bytes()
+                    # //Midnight Adjustment //Custom change to limit zone check ticks per second.
+                    # Verify the original Forever body outside the marked replacement.
+                    # wanted = stock.read(base) if forever else Path(base).read_bytes()
+                    from midnight_zone import apply_zone_change
+                    wanted = apply_zone_change(base, norm(stock.read(base))) if forever else Path(base).read_bytes()
                     require(installed(base).split("/")[0] == folder, path)
                     wanted = norm(convert(base, norm(wanted)))
                     if wanted.startswith(b"-- //Midnight Adjustment - installed module names"):
@@ -119,6 +123,14 @@ tinsert = table.insert
             script.append(b"assert(not WeakAuras.IsRetailClient() and P.forever_spec_types.WARRIOR_ARMS and not P.ConvertRetailLoad)")
         else:
             script.append(b"assert(WeakAuras.IsRetailClient() and P.ConvertRetailLoad and P.AddRetailTree)")
+        # //Midnight Adjustment //Custom change to limit zone check ticks per second.
+        # Exercise the shipped registration function with a deterministic event/timer harness.
+        core = "Fae_MidnightAuras/" + ("ForeverClient/" if forever else "") + "ForeverAuras.lua"
+        lua = norm(package.read(core))
+        start = lua.index(b"function Private.RegisterLoadEvents()")
+        end = lua.index(b"\nend\n", start) + 5
+        harness = Path("tests/midnight_zone.lua").read_bytes()
+        script.append(harness.replace(b"-- INSERT_REGISTER_LOAD_EVENTS", lua[start:end]))
         execute(b"".join(script))
         print(version, "passed startup, client guards, module order and source verification")
 

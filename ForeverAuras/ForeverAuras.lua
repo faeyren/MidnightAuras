@@ -2903,6 +2903,59 @@ function Private.RegisterLoadEvents()
     Private.StopProfileSystem("load");
   end);
 
+  -- //Midnight Adjustment //Custom change to limit zone check ticks per second. BEGIN
+  -- Zone events already run ScanForLoads above, even for subzones sharing a map.
+  -- Keep just one delayed check for maps that settle after the event.
+  local pending, lastMap, retries
+  local function ReadMap()
+    local id = C_Map.GetBestMapForUnit("player")
+    if not issecretvalue(id) and type(id) == "number" and id > 0 then return id end
+  end
+
+  local function RefreshZone()
+    Private.StartProfileSystem("load")
+    Private.ScanForLoads(nil, "ZONE_CHANGED")
+    Private.StopProfileSystem("load")
+  end
+
+  local function VerifyZone()
+    pending = nil
+    local id = ReadMap()
+    if id then
+      if id ~= lastMap then
+        lastMap = id
+        RefreshZone()
+      end
+    elseif retries > 0 then
+      retries = retries - 1
+      pending = C_Timer.NewTimer(0.5, VerifyZone)
+    end
+  end
+
+  local function ZoneTransition(enteringWorld)
+    if not WeakAuras.IsLoginFinished() then return end
+    if pending then pending:Cancel() end
+    lastMap = ReadMap()
+    retries = 2
+    pending = C_Timer.NewTimer(0.5, VerifyZone)
+    if enteringWorld and lastMap then RefreshZone() end
+  end
+
+  -- //Custom change to limit zone check ticks per second. Catch loading screens and late login.
+  loadFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+  loadFrame:HookScript("OnEvent", function(_, event)
+    if event == "PLAYER_ENTERING_WORLD" then
+      ZoneTransition(true)
+    elseif event == "ZONE_CHANGED" or event == "ZONE_CHANGED_INDOORS" or event == "ZONE_CHANGED_NEW_AREA" then
+      ZoneTransition(false)
+    end
+  end)
+  Private.callbacks:RegisterCallback("WEAKAURAS_LOGIN_COMPLETE", function()
+    ZoneTransition(true)
+  end)
+
+  -- Original half-second ticker kept for rollback. Restore it only after disabling the replacement.
+  --[=[
   C_Timer.NewTicker(0.5, function()
     Private.StartProfileSystem("load");
     local zoneId = C_Map.GetBestMapForUnit("player");
@@ -2912,6 +2965,8 @@ function Private.RegisterLoadEvents()
     end
     Private.StopProfileSystem("load");
   end)
+  ]=]
+  -- //Midnight Adjustment //Custom change to limit zone check ticks per second. END
 
   unitLoadFrame:SetScript("OnEvent", function(frame, e, arg1, ...)
     Private.StartProfileSystem("load");

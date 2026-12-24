@@ -82,7 +82,11 @@ with ZipFile(sys.argv[1]) as release:
                 elif normalized(files[path]) != normalized(stock):
                     check(b"//Midnight Adjustment" in files[path], "Unmarked source difference in " + path)
                     alt = "ForeverClient/" + rel
-                    files[folder + "/" + alt] = guarded(stock, True)
+                    # //Midnight Adjustment //Custom change to limit zone check ticks per second.
+                    # Apply the same zone block to Forever without copying Retail-only changes.
+                    # files[folder + "/" + alt] = guarded(stock, True)
+                    from midnight_zone import apply_zone_change
+                    files[folder + "/" + alt] = guarded(apply_zone_change(path, normalized(stock)), True)
                     files[path] = guarded(files[path], False)
                     paired.add(path)
                     result.extend(["# //Midnight Adjustment - choose the matching client at load time.",
