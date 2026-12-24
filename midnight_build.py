@@ -98,6 +98,10 @@ with ZipFile(sys.argv[1]) as release:
 print("Client-specific modules:", len(paired))
 
 # //Midnight Adjustment - validate the final generated manifests, including nested XML.
+# //Midnight Adjustment - namespace only after assembling both client implementations.
+from midnight_names import installed, convert, MODULES
+files = {installed(path): convert(path, data) for path, data in files.items()}
+
 def visit(name):
     check(name in files, "Missing addon dependency " + name)
     if not name.endswith((".xml", ".toc")):
@@ -109,12 +113,14 @@ def visit(name):
         children = re.findall(r'<(?:Script|Include)\s+file="([^"]+)"', re.sub(r"<!--.*?-->", "", text, flags=re.S))
     for child in children:
         visit((PurePosixPath(name).parent / child.replace(chr(92), "/")).as_posix())
-for folder in folders:
+# //Midnight Adjustment - check the actual installed folder and TOC pairs.
+for folder in MODULES.values():
     visit(folder + "/" + folder + ".toc")
 with ZipFile("MidnightAuras.zip", "w", ZIP_DEFLATED, compresslevel=7) as bundle:
     for name, data in sorted(files.items()):
         bundle.writestr(name, data)
-    bundle.write("MIDNIGHT.md", "ForeverAuras/MIDNIGHT.md")
+    # //Midnight Adjustment - ship instructions inside the renamed core folder.
+    bundle.write("MIDNIGHT.md", "Fae_MidnightAuras/MIDNIGHT.md")
 with ZipFile("MidnightAuras.zip") as bundle:
     check(bundle.testzip() is None, "Damaged ZIP")
     print(version, len(bundle.namelist()), "files")

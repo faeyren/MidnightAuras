@@ -62,6 +62,7 @@ jobs:
           tag="dual-$VERSION-${GITHUB_SHA:0:8}"
           test "$(gh api "repos/$GH_REPO/commits/Midnight" --jq .sha)" = "$GITHUB_SHA" || exit 0
           if gh release view "$tag" >/dev/null 2>&1; then exit 0; fi
+          # //Midnight Adjustment - direct users to the one-time Fae settings transfer.
           gh release create "$tag" MidnightAuras.zip --target "$GITHUB_SHA" --latest \
             --title "MidnightAuras $VERSION · Retail 12.1.7 + Forever 1.60.1 preview" \
-            --notes "Download MidnightAuras.zip below. Extract all five ForeverAuras folders together into _retail_/Interface/AddOns and/or _forever_/Interface/AddOns. Use the same ZIP for both clients. Open /fa outside combat. This preview has automated checks only. [Update guide](https://github.com/$GH_REPO/blob/$GITHUB_SHA/MIDNIGHT.md)."
+            --notes "Download MidnightAuras.zip below. Extract all five Fae_MidnightAuras folders together into _retail_/Interface/AddOns and/or _forever_/Interface/AddOns. Disable old ForeverAuras modules. The new names use separate settings. See the guide before first launch to transfer existing auras. Open /fa outside combat. This preview has automated checks only. [Update guide](https://github.com/$GH_REPO/blob/$GITHUB_SHA/MIDNIGHT.md)."

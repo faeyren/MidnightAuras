@@ -5,6 +5,9 @@ import sys
 from pathlib import Path
 from zipfile import ZipFile
 
+# //Midnight Adjustment - validate installed copies against the corresponding upstream modules.
+from midnight_names import MODULES, MEDIA, convert, installed
+
 def norm(data):
     return data.removeprefix(b"\xef\xbb\xbf").replace(b"\r\n", b"\n")
 
@@ -28,6 +31,23 @@ def execute(script):
 def test(stock, package):
     tocs = [p for p in package.namelist() if p.endswith(".toc")]
     require(len(tocs) == 5, "Expected five modules")
+    # //Midnight Adjustment - check module identities and all three persistence namespaces.
+    require({p.split("/")[0] for p in package.namelist()} == set(MODULES.values()), "Unexpected folders")
+    variables = set()
+    for name in tocs:
+        folder = name.split("/")[0]
+        require(name == folder + "/" + folder + ".toc", name)
+        for line in package.read(name).decode().splitlines():
+            if line.startswith("## SavedVariables: "):
+                variables.add((folder, line.split(": ")[1]))
+            if line.startswith(("## Dependencies:", "## Globe-Main:", "## Globe-Post:")):
+                require(set(line.split(": ")[1].split(", ")) <= set(MODULES.values()), line)
+    require(variables == {("Fae_MidnightAuras", "Fae_MidnightAurasSaved"),
+                          ("Fae_MidnightAurasOptions", "Fae_MidnightAurasOptionsSaved"),
+                          ("Fae_MidnightAurasArchive", "Fae_MidnightAurasArchive")}, variables)
+    for path in package.namelist():
+        if path.endswith((".lua", ".xml", ".toc")):
+            require(not MEDIA.search(package.read(path).decode("utf-8-sig")), path)
     cases = []
     for name in package.namelist():
         if not name.endswith(".lua"):
@@ -43,7 +63,9 @@ def test(stock, package):
 function GetBuildInfo() return "{version}", "test", "", {interface} end
 WOW_PROJECT_ID = {project}
 WOW_PROJECT_MAINLINE = 1
-C_AddOns = {{GetAddOnMetadata=function() return 'test' end, EnableAddOn=function() end}}
+-- //Midnight Adjustment - catch startup calls that still use an old module ID.
+C_AddOns = {{GetAddOnMetadata=function(name) assert(name == 'Fae_MidnightAuras') return 'test' end,
+             EnableAddOn=function(name) assert(name ~= 'ForeverAurasArchive') end}}
 LibStub = {{GetLibrary=function() return true end}}
 P = {{Archivist={{}}}}
 C_Timer = {{}}
@@ -54,7 +76,9 @@ tinsert = table.insert
         for toc in tocs:
             require(b"## Interface: 120107, 16001" in package.read(toc), toc)
             folder = toc.split("/")[0]
-            expected = manifest(stock, toc)
+            # //Midnight Adjustment - stock TOC names remain unchanged in the upstream ZIP.
+            original = next(key for key, value in MODULES.items() if value == folder)
+            expected = manifest(stock, original + "/" + original + ".toc")
             if not forever:
                 expected = [n for n in expected if n not in ("SpecTestKnowledge.lua", "SpellNameData.lua")]
             loaded = []
@@ -66,20 +90,29 @@ tinsert = table.insert
                     continue
                 body = norm(package.read(path))
                 active = True
+                # //Midnight Adjustment - strip only the packaging note before checking client guards.
+                if body.startswith(b"-- //Midnight Adjustment - installed module names"):
+                    body = body.split(b"\n", 1)[1]
                 if body.startswith(b"-- //Midnight Adjustment - one implementation"):
                     head, guard, body = body.split(b"\n", 2)
                     active = forever == (entry.startswith("ForeverClient/") or
                                          entry in ("SpecTestKnowledge.lua", "SpellNameData.lua"))
                     script.append(b"assert((function()\n" + guard + b"\nreturn true end)() == "
                                   + (b"true" if active else b"nil") + b", '" + path.encode() + b"')\n")
-                if folder == "ForeverAuras" and logical in ("Init.lua", "PlayerSpecialization.lua"):
+                # //Midnight Adjustment - use WoW's installed module name for the startup check.
+                if folder == "Fae_MidnightAuras" and logical in ("Init.lua", "PlayerSpecialization.lua"):
                     script.append(b"assert(loadstring([====[\n" + norm(package.read(path))
-                                  + b"\n]====]))('ForeverAuras', P)\n")
+                                  + b"\n]====]))('Fae_MidnightAuras', P)\n")
                 if active:
                     loaded.append(logical)
-                    base = folder + "/" + logical
+                    # //Midnight Adjustment - compare both versions after installation path mapping.
+                    base = original + "/" + logical
                     wanted = stock.read(base) if forever else Path(base).read_bytes()
-                    require(body == norm(wanted), f"{version}: wrong implementation for {path}")
+                    require(installed(base).split("/")[0] == folder, path)
+                    wanted = norm(convert(base, norm(wanted)))
+                    if wanted.startswith(b"-- //Midnight Adjustment - installed module names"):
+                        wanted = wanted.split(b"\n", 1)[1]
+                    require(body == wanted, f"{version}: wrong implementation for {path}")
             require(loaded == expected, f"{version}: unexpected module order for {toc}")
         script.append(b"assert(WeakAuras.IsLibsOK())\n")
         if forever:

@@ -3,6 +3,9 @@
 
 [Download MidnightAuras.zip](https://github.com/faeyren/MidnightAuras/releases/latest/download/MidnightAuras.zip) | [Install and update](MIDNIGHT.md) | [Compare Retail changes](https://github.com/faeyren/MidnightAuras/compare/main...Midnight)
 
+<!-- //Midnight Adjustment - highlight the one-time settings transfer. -->
+**Upgrading from ForeverAuras folders?** Before launching the game, follow the [settings transfer instructions](MIDNIGHT.md#first-upgrade-to-fae_midnightauras). The new Fae_MidnightAuras folders use separate saved variables.
+
 Install the same release ZIP in either or both clients. It contains all five modules and libraries. The original Forever documentation follows.
 
 # ForeverAuras

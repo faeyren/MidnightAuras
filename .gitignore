@@ -9,3 +9,5 @@ AGENTS.md
 # //Midnight Adjustment - generated packages stay out of source control.
 /MidnightAuras.zip
 /ForeverAuras-*.zip
+# //Midnight Adjustment - Python packaging imports generate local bytecode.
+/__pycache__/

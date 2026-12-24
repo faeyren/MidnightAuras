@@ -8,7 +8,24 @@ Close both clients and back up your settings. Extract the same ZIP into each ins
 - Retail uses `World of Warcraft/_retail_/Interface/AddOns/`.
 - Forever uses `World of Warcraft/_forever_/Interface/AddOns/`.
 
-Each installation has separate saved variables. This package replaces the standalone ForeverAuras addon in that installation. Replace prior copies of those folders together. Leave WTF alone. Keep the internal folder names so /fa, imports, existing settings and upstream paths continue to work. Disable other WeakAuras builds on that character. Use /fa outside combat.
+<!-- //Midnight Adjustment - first installation of the Fae folder names. -->
+## First upgrade to Fae_MidnightAuras
+
+The ZIP contains Fae_MidnightAuras, Fae_MidnightAurasArchive, Fae_MidnightAurasModelPaths, Fae_MidnightAurasOptions and Fae_MidnightAurasTemplates. Keep those names. Disable the old ForeverAuras folders and other WeakAuras builds before enabling this one. They share global APIs and slash commands. Open /fa outside combat.
+
+Settings are separate for each client. WoW will start with fresh settings under the new names unless you transfer them. To transfer individual displays, export them from the old addon before switching and import them into the new one. For a complete transfer use the following steps before the first launch.
+
+1. Exit the game completely. Back up the client's WTF folder. Open `WTF/Account/<account>/SavedVariables` in that client.
+2. Copy each existing file in the first column to the new filename. Keep the originals. If a destination already exists, stop and use export/import to avoid overwriting newer settings.
+3. In each **copy**, change only the top-level variable name on the assignment line. Keep the equals sign and all data after it. Preserve UTF-8 encoding.
+
+| Original file | New copy | Original variable | New variable |
+|---|---|---|---|
+| ForeverAuras.lua | Fae_MidnightAuras.lua | ForeverAurasSaved | Fae_MidnightAurasSaved |
+| ForeverAurasOptions.lua | Fae_MidnightAurasOptions.lua | ForeverAurasOptionsSaved | Fae_MidnightAurasOptionsSaved |
+| ForeverAurasArchive.lua | Fae_MidnightAurasArchive.lua | ForeverAurasArchive | Fae_MidnightAurasArchive |
+
+If a saved texture or sound points to the old addon folder, reselect that asset in /fa. The Lua API name ForeverAuras stays available for custom code. Do not replace that name throughout your saved files. Future updates reuse the new settings automatically.
 
 This is an unofficial Retail adaptation of [neroxrw/foreverauras](https://github.com/neroxrw/foreverauras), first based on 1.4.78 on 2026-12-24. The original GPL license and credits apply. Search for `//Midnight Adjustment` beside each Retail edit. Lua uses `-- //Midnight Adjustment` and TOCs use `# //Midnight Adjustment`.
 
