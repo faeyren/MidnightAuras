@@ -2558,6 +2558,8 @@ function Private.Modernize(data, oldSnapshot)
     end
   end
 
+  -- //Midnight Adjustment - translate imported Forever specialization IDs.
+  Private.ConvertRetailLoad(data.load)
   -- Migrate event aliases regardless of the imported schema version.
   for _, entry in ipairs(data.triggers or {}) do
     Private.MigrateCDMCooldownTrigger(entry.trigger)

@@ -293,7 +293,8 @@ function ReadSpellBase(spellID, wantFreshGCD, readinessOnly)
   local zero
   -- Only an enabled, active spell uses the filtered timer to distinguish its
   -- own cooldown from the GCD. Keep the timer itself for every display.
-  if base.cooldown and info and info.isEnabled and info.isActive then
+  -- //Midnight Adjustment - keep hidden timing out of numeric logic.
+  if base.cooldown and info and not hasanysecretvalues(info.isEnabled, info.isActive) and info.isEnabled and info.isActive then
     local result = base.cooldown:IsZero()
     if not issecretvalue(result) then zero = result end
   end
@@ -350,6 +351,19 @@ function FillSpellCooldownData(result, base, spellID, track, showGCD, showLossOf
     return true
   end
   local info, charges, cooldown, zero = base.info, base.charges, base.cooldown, base.zero
+  -- //Midnight Adjustment - keep hidden timing out of numeric logic.
+  -- Unknown readiness stays nil. Native duration objects can still drive the widgets.
+  if (info and hasanysecretvalues(info.isEnabled, info.isActive))
+      or (charges and issecretvalue(charges.isActive)) then
+    knownOnCooldown[spellID] = nil
+    local timer = cooldown
+    if track == "charges" then timer = base.chargeDuration
+    elseif showGCD then timer = C_Spell.GetSpellCooldownDuration(spellID) or cooldown end
+    result.duration, result.textDuration, result.conditionDuration = timer, timer, timer
+    result.chargeDuration, result.count = base.chargeDuration, base.count
+    if charges then result.charges, result.maxCharges = charges.currentCharges, charges.maxCharges end
+    return true
+  end
   -- ForeverAuras (1.4.6-dev.15, "Wand auto-shots trigger cooldown auras" report; corrected in dev.19 after
   -- Astra's dev.17 review): a wand shot puts Shoot's lockout on every spell, and the GCD-free timer read
   -- here is then that lockout, so a ready spell answered "on cooldown" for the length of each shot.
@@ -458,7 +472,8 @@ function FillSpellCooldownData(result, base, spellID, track, showGCD, showLossOf
   end
   if showLossOfControl then
     local lossOfControl = C_Spell.GetSpellLossOfControlCooldownInfo(spellID)
-    if lossOfControl and lossOfControl.shouldReplaceNormalCooldown then
+    -- //Midnight Adjustment - keep hidden timing out of numeric logic.
+    if lossOfControl and not hasanysecretvalues(lossOfControl.shouldReplaceNormalCooldown, lossOfControl.isActive) and lossOfControl.shouldReplaceNormalCooldown then
       result.duration = C_Spell.GetSpellLossOfControlCooldownDuration(spellID)
       result.conditionDuration = result.duration
       result.textDuration = result.duration

@@ -30,7 +30,8 @@ local function HandleEvent(_, event, ...)
   end
   if event == "ADDON_RESTRICTION_STATE_CHANGED" then
     local restrictionType, state = ...
-    if state == Enum.AddOnRestrictionState.Activating then
+    -- //Midnight Adjustment - guard restriction transitions.
+    if not issecretvalue(state) and Enum.AddOnRestrictionState and state == Enum.AddOnRestrictionState.Activating then
       -- in case we missed an event we can ensure if applied
       -- type affects us by rechecking on next frame
       C_Timer.After(0, HandleEvent)
@@ -41,7 +42,8 @@ end
 local frame = CreateFrame("Frame")
 frame:SetScript("OnEvent", HandleEvent)
 for event in pairs(knownEvents) do
-  frame:RegisterEvent(event)
+  -- //Midnight Adjustment - guard restriction transitions.
+  pcall(frame.RegisterEvent, frame, event)
 end
 
 

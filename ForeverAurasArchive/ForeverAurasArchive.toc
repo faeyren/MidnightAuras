@@ -1,8 +1,9 @@
 # Modified for ForeverAuras; namespace and/or implementation changes through 2026-09-18.
-## Interface: 16001
-## Title: ForeverAuras Archive
+# //Midnight Adjustment - Retail 12.1.7 and separate addon updates.
+## Interface: 120107
+## Title: MidnightAuras Archive
 ## Author: m33shoq, WeakAuras contributors
-## X-Curse-Project-ID: 1703325
+# //Midnight Adjustment - Retail 12.1.7 and separate addon updates.
 ## Version: 1.4.78
 ## X-License: GPL-2.0
 ## X-Copyright: ForeverAuras changes (C) 2026 ForeverAuras; WeakAuras (C) its contributors

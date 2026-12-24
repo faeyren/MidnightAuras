@@ -664,7 +664,8 @@ local function FindBestMatchData(time, id, triggernum, triggerInfo, matchedUnits
     for index, auraData in pairs(unitData) do
       local remCheck = true
       if triggerInfo.remainingFunc and auraData.expirationTime then
-        if issecretvalue(auraData.expirationTime) or auraData.duration == 0 then
+        -- //Midnight Adjustment - only compare readable aura fields.
+        if hasanysecretvalues(auraData.expirationTime, auraData.duration) or auraData.duration == 0 then
           remCheck = false
         else
           local modRate = auraData.modRate or 1
@@ -1862,7 +1863,11 @@ do
   local _time, _unit, _filter
 
   local function HandleAura(aura)
-    if (not aura or not aura.name or issecretvalue(aura.spellId)) then
+    -- //Midnight Adjustment - only compare readable aura fields.
+    if issecretvalue(aura) or not aura or hasanysecretvalues(aura.name, aura.spellId,
+        aura.auraInstanceID, aura.applications, aura.duration, aura.expirationTime, aura.sourceUnit,
+        aura.isStealable, aura.isBossAura, aura.isFromPlayerOrPlayerPet, aura.dispelName,
+        aura.icon, aura.timeMod, aura.points) or not aura.name then
       return
     end
     local debuffClass = FixDebuffClass(aura.dispelName, aura.spellId)
@@ -1994,7 +1999,11 @@ do
   local _matchDataChanged, _time, _unit, _filter, _scanFuncNameGroup, _scanFuncSpellIdGroup, _scanFuncGeneralGroup, _scanFuncName, _scanFuncSpellId, _scanFuncGeneral
 
   local function HandleAura(aura)
-    if (not aura or not aura.name or issecretvalue(aura.spellId)) then
+    -- //Midnight Adjustment - only compare readable aura fields.
+    if issecretvalue(aura) or not aura or hasanysecretvalues(aura.name, aura.spellId,
+        aura.auraInstanceID, aura.applications, aura.duration, aura.expirationTime, aura.sourceUnit,
+        aura.isStealable, aura.isBossAura, aura.isFromPlayerOrPlayerPet, aura.dispelName,
+        aura.icon, aura.timeMod, aura.points) or not aura.name then
       return
     end
     local debuffClass = FixDebuffClass(aura.dispelName, aura.spellId)
@@ -4347,7 +4356,11 @@ local AugmentMatchDataMulti
 do
   local _matchData, _unit, _sourceGUID, _nameKey, _spellKey
   local function HandleAura(aura)
-    if (not aura or not aura.name or issecretvalue(aura.spellId)) then
+    -- //Midnight Adjustment - only compare readable aura fields.
+    if issecretvalue(aura) or not aura or hasanysecretvalues(aura.name, aura.spellId,
+        aura.auraInstanceID, aura.applications, aura.duration, aura.expirationTime, aura.sourceUnit,
+        aura.isStealable, aura.isBossAura, aura.isFromPlayerOrPlayerPet, aura.dispelName,
+        aura.icon, aura.timeMod, aura.points) or not aura.name then
       return
     end
     local debuffClass = FixDebuffClass(aura.dispelName, aura.spellId)
@@ -4454,7 +4467,11 @@ local CheckAurasMulti
 do
   local _base, _unit
   local function HandleAura(aura)
-    if (not aura or not aura.name or issecretvalue(aura.spellId)) then
+    -- //Midnight Adjustment - only compare readable aura fields.
+    if issecretvalue(aura) or not aura or hasanysecretvalues(aura.name, aura.spellId,
+        aura.auraInstanceID, aura.applications, aura.duration, aura.expirationTime, aura.sourceUnit,
+        aura.isStealable, aura.isBossAura, aura.isFromPlayerOrPlayerPet, aura.dispelName,
+        aura.icon, aura.timeMod, aura.points) or not aura.name then
       return
     end
     local debuffClass = FixDebuffClass(aura.dispelName, aura.spellId)

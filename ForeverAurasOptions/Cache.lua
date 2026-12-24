@@ -10,7 +10,8 @@ local OptionsPrivate = select(2, ...)
 local pairs, error, coroutine = pairs, error, coroutine
 
 -- WoW APIs
-local IsSpellKnown = IsSpellKnown
+-- //Midnight Adjustment - index the Retail spellbook.
+local IsSpellKnown = C_SpellBook.IsSpellKnown
 
 ---@class WeakAuras
 local WeakAuras = WeakAuras
@@ -38,11 +39,26 @@ function spellCache.Build()
     metaData.rebuilding = true
     -- Query only published class spell IDs, never increment across arbitrary client records.
     -- Explicitly entered spells can still join the cache through AddIcon.
-    for _, id in ipairs(OptionsPrivate.Private.AuraSpellCatalogIDs) do
+    -- //Midnight Adjustment - index the Retail spellbook.
+    local ids, seen = {}, {}
+    for line = 1, C_SpellBook.GetNumSpellBookSkillLines() do
+      local info = C_SpellBook.GetSpellBookSkillLineInfo(line)
+      if info then
+        for slot = info.itemIndexOffset + 1, info.itemIndexOffset + info.numSpellBookItems do
+          local item = C_SpellBook.GetSpellBookItemInfo(slot, Enum.SpellBookSpellBank.Player)
+          local id = item and item.spellID
+          if not issecretvalue(id) and type(id) == "number" and id > 0 and not seen[id] then
+            ids[#ids+1], seen[id] = id, true
+          end
+        end
+      end
+    end
+    for _, id in ipairs(ids) do
       local name = OptionsPrivate.Private.ExecEnv.GetSpellName(id)
       local icon = OptionsPrivate.Private.ExecEnv.GetSpellIcon(id)
 
-      if name and name ~= "" and icon and icon ~= 136243 then
+      -- //Midnight Adjustment - index the Retail spellbook.
+      if not hasanysecretvalues(name, icon) and name and name ~= "" and icon and icon ~= 136243 then
         cache[name] = cache[name] or {}
 
         if not cache[name].spells or cache[name].spells == "" then
@@ -188,7 +204,8 @@ function spellCache.Load(data)
 
   local _, build = GetBuildInfo();
   local locale = GetLocale();
-  local version = WeakAuras.versionString
+  -- //Midnight Adjustment - index the Retail spellbook.
+  local version = WeakAuras.versionString .. "-" .. select(2, UnitClass("player")) .. "-" .. tostring(C_SpecializationInfo.GetSpecialization() or 0)
 
   local num = 0;
   for i,v in pairs(cache) do

@@ -1001,8 +1001,9 @@ local function BuildCooldownViewerStates(allstates, selected, event, showGCD, tr
           Private.CDMApplyItem(state, identity)
         elseif identity.spellID then
           local spellID = identity.spellID
-          if C_SpellBook and C_SpellBook.FindSpellOverrideByID then
-            local override = C_SpellBook.FindSpellOverrideByID(spellID)
+          -- //Midnight Adjustment - use the live spell override.
+          if C_Spell and C_Spell.GetOverrideSpell then
+            local override = C_Spell.GetOverrideSpell(spellID)
             if IsReadable(override) and type(override) == "number" and override > 0 then spellID = override end
           end
           -- Usability includes reactive/resource requirements, independently of cooldown readiness.

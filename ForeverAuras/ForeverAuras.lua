@@ -2576,7 +2576,9 @@ function scanForLoadsImpl(toCheck, event, arg1, ...)
   --- @type boolean, boolean, boolean
   local inPetBattle, vehicle, vehicleUi = false, false, false
   --- @type boolean
-  local dragonriding = false
+  -- //Midnight Adjustment - Retail load conditions.
+  local dragonriding = Private.IsDragonriding and Private.IsDragonriding() or false
+  inPetBattle = C_PetBattles and C_PetBattles.IsInBattle() or false
   local zoneId = C_Map.GetBestMapForUnit("player")
   local zonegroupId = zoneId and C_Map.GetMapGroupID(zoneId)
   local minimapText = GetMinimapZoneText()
@@ -2619,7 +2621,12 @@ function scanForLoadsImpl(toCheck, event, arg1, ...)
   local group = Private.ExecEnv.GroupType()
   local groupSize = GetNumGroupMembers()
 
-  local affixes, warmodeActive, effectiveLevel = 0, false, 0
+  -- //Midnight Adjustment - Retail load conditions.
+  local affixes, warmodeActive, effectiveLevel = nil, C_PvP.IsWarModeActive(), 0
+  if C_ChallengeMode and C_ChallengeMode.GetActiveKeystoneInfo then
+    local _, ids = C_ChallengeMode.GetActiveKeystoneInfo()
+    if not issecretvalue(ids) and type(ids) == "table" then affixes = ids end
+  end
   do
     effectiveLevel = UnitEffectiveLevel("player")
   end
@@ -2855,6 +2862,10 @@ loadFrame:RegisterEvent("PLAYER_UNGHOST")
 loadFrame:RegisterEvent("PARTY_LEADER_CHANGED")
 loadFrame:RegisterEvent("PLAYER_MOUNT_DISPLAY_CHANGED")
 loadFrame:RegisterEvent("PLAYER_GUILD_UPDATE")
+-- //Midnight Adjustment - Retail load conditions.
+for _, event in ipairs({"PET_BATTLE_OPENING_START","PET_BATTLE_CLOSE","CHALLENGE_MODE_START","CHALLENGE_MODE_COMPLETED","CHALLENGE_MODE_RESET"}) do
+  pcall(loadFrame.RegisterEvent, loadFrame, event)
+end
 
 do
   Private.callbacks:RegisterCallback("WA_DRAGONRIDING_UPDATE", function ()

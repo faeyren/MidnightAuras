@@ -1578,7 +1578,8 @@ Private.unit_threat_situation_types = {
 }
 
 WeakAuras.class_types = {}
-for _, classID in ipairs({1, 2, 3, 4, 5, 7, 8, 9, 11}) do
+-- //Midnight Adjustment - Retail classes, races and specialization choices.
+for classID = 1, GetNumClasses() do
   local classInfo = Try(C_CreatureInfo and C_CreatureInfo.GetClassInfo, classID)
   if classInfo then
     WeakAuras.class_types[classInfo.classFile] = WrapTextInColorCode(classInfo.className, WA_GetClassColor(classInfo.classFile))
@@ -1587,11 +1588,11 @@ end
 
 WeakAuras.race_types = {}
 do
-  -- Skyborne has separate Alliance and Horde race records.
-  local races = {1, 2, 3, 4, 5, 6, 7, 8, 95, 96}
-  for _, raceId in ipairs(races) do
+  -- //Midnight Adjustment - Retail classes, races and specialization choices.
+  for raceId = 1, 100 do
     local raceInfo = Try(C_CreatureInfo and C_CreatureInfo.GetRaceInfo, raceId)
-    if raceInfo then
+    -- //Midnight Adjustment - Retail classes, races and specialization choices.
+    if raceInfo and raceInfo.clientFileString and raceInfo.raceName then
       WeakAuras.race_types[raceInfo.clientFileString] = raceInfo.raceName
     end
   end
@@ -2459,6 +2460,8 @@ local function update_specs()
         Private.spec_class[specId] = classFileName   -- ForeverAuras 1.2.4
         Private.spec_types_all[specId] = CreateAtlasMarkup(GetClassAtlas(classFileName:lower()))
         .. specIcon..(WrapTextInColorCode(tabName, classColor) or "error");
+        -- //Midnight Adjustment - Retail classes, races and specialization choices.
+        Private.AddRetailTree(specId, classFileName, tabName, Private.spec_types_all[specId])
         tinsert(Private.specs_sorted, specId)
       end
     end
@@ -3354,7 +3357,9 @@ Private.TocToExpansion = {
    [8] = L["Battle for Azeroth"],
    [9] = L["Shadowlands"],
   [10] = L["Dragonflight"],
-  [11] = L["The War Within"]
+  -- //Midnight Adjustment - Retail classes, races and specialization choices.
+  [11] = L["The War Within"],
+  [12] = "Midnight"
 }
 
 ---@type table<string, string>

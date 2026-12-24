@@ -786,6 +786,9 @@ end
 -- and reports the client's result code and whether the message came back.
 local transferTestFrame
 function Private.RunChatTransferTest()
+  -- //Midnight Adjustment - respect outgoing chat restrictions.
+  local restrictions = Private.ChatTransferState()
+  if restrictions.lockdown or restrictions.restricted then return end
   local prefix = "FATransferTest"
   if not transferTestFrame then
     transferTestFrame = CreateFrame("Frame")
@@ -871,11 +874,11 @@ function RequestDisplay(characterName, displayName, linkChannel)
   -- ForeverAuras (1.4.3-dev.1, Dan's share-in-chat request): both checks are read
   -- through Private.ChatTransferState, which tolerates a client without them, and
   -- /fa comm prints the same state.
-  -- ForeverAuras (1.4.3-dev.2, Dan's dev.1 report): AreOutgoingAddonChatMessagesRestricted
-  -- reads true on Forever in the open world, so it no longer stops the request. The
-  -- request is sent and the 5 second timeout reports a transfer that got no answer.
+  -- //Midnight Adjustment - respect outgoing chat restrictions.
+  -- Retail respects both outgoing addon restrictions and chat lockdown.
   local transferState = Private.ChatTransferState()
-  if transferState.lockdown then
+  -- //Midnight Adjustment - respect outgoing chat restrictions.
+  if transferState.lockdown or transferState.restricted then
     tooltipLoading = nil
     ShowTooltip({{1, "ForeverAuras", 0.5, 0, 1}, {1, "Aura sharing is unavailable while chat is restricted. Click the link again after restrictions end.", 1, 0.82, 0}})
     ShowFallbackUrl()
@@ -920,6 +923,9 @@ function RequestDisplay(characterName, displayName, linkChannel)
 end
 
 function TransmitError(errorMsg, characterName, channel)
+  -- //Midnight Adjustment - respect outgoing chat restrictions.
+  local restrictions = Private.ChatTransferState()
+  if restrictions.lockdown or restrictions.restricted then return end
   local transmit = {
     m = "dE",
     eM = errorMsg
@@ -932,6 +938,9 @@ function TransmitError(errorMsg, characterName, channel)
 end
 
 function TransmitDisplay(id, characterName, version, channel)
+  -- //Midnight Adjustment - respect outgoing chat restrictions.
+  local restrictions = Private.ChatTransferState()
+  if restrictions.lockdown or restrictions.restricted then return end
   local encoded = Private.DisplayToString(id);
   if(encoded ~= "") then
     if channel then

@@ -6,3 +6,6 @@ format.bat
 .DS_Store
 .vscode
 AGENTS.md
+# //Midnight Adjustment - generated packages stay out of source control.
+/MidnightAuras.zip
+/ForeverAuras-*.zip

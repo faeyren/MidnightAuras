@@ -1,0 +1,20 @@
+<!-- //Midnight Adjustment - installation, maintenance and source information. -->
+# MidnightAuras for Retail 12.1.7
+
+[Download the latest complete MidnightAuras ZIP](https://github.com/faeyren/MidnightAuras/releases/latest/download/MidnightAuras.zip)
+
+Close WoW, back up existing settings, and extract the five ForeverAuras folders into World of Warcraft/_retail_/Interface/AddOns. Replace prior copies of those folders together. Leave WTF alone. Keep the internal folder names so /fa, imports, existing settings and upstream paths continue to work. Disable other WeakAuras or ForeverAuras builds on that character. Use /fa outside combat.
+
+This is an unofficial Retail adaptation of [neroxrw/foreverauras](https://github.com/neroxrw/foreverauras), first based on 1.4.78 on 2026-12-24. The original GPL license and credits apply. Search for `//Midnight Adjustment` beside each Retail edit. Lua uses `-- //Midnight Adjustment` and TOCs use `# //Midnight Adjustment`.
+
+## Updating this fork
+
+1. Switch to [main](https://github.com/faeyren/MidnightAuras/tree/main) and select **Sync fork** then **Update branch**. Only sync main. Wait for the matching stable release ZIP on neroxrw/foreverauras.
+2. [Review incoming fixes](https://github.com/faeyren/MidnightAuras/compare/Midnight...main) and [review the Retail changes](https://github.com/faeyren/MidnightAuras/compare/main...Midnight). Check new combat code even if Git reports no conflicts.
+3. Open a pull request within faeyren/MidnightAuras with base **Midnight** and compare **main**. Choose **Create a merge commit** to keep upstream history. Never merge Midnight into main. For conflicts, create a temporary branch from Midnight, merge main into that branch locally, resolve marked sections, and open a PR from the temporary branch into Midnight.
+4. Wait for [Retail package](https://github.com/faeyren/MidnightAuras/actions/workflows/midnight.yml) to succeed on Midnight. Check the release version and commit before installing. If it fails, the previous release stays available. After a missing upstream release appears, rerun the failed build.
+5. Download **MidnightAuras.zip** above. GitHub source archives omit required libraries.
+
+## Retail limits and testing
+
+Protected fields can be displayed by supported native widgets but cannot drive arbitrary Lua decisions. Combat-log subscriptions are unavailable. Review imported talent IDs, spell IDs and custom code. The Forever-only knowall list and classic rank lookup are disabled. The editor indexes your Retail spellbook. Test the options panel, imports, spec changes, cooldown swipes and cross-realm groups in game, including entering and leaving combat. Automated checks cannot reproduce Blizzard's live restrictions.

@@ -1,0 +1,63 @@
+# //Midnight Adjustment - after merging main into Midnight, build one ready-to-install ZIP.
+name: Retail package
+on:
+  push:
+    branches: [Midnight]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: midnight-release
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == 'faeyren/MidnightAuras' && github.ref == 'refs/heads/Midnight'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch matching upstream libraries
+        id: prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python3 midnight_build.py)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          gh release download "$version" --repo neroxrw/foreverauras --pattern "ForeverAuras-$version.zip"
+          python3 midnight_build.py "ForeverAuras-$version.zip"
+      - name: Check Lua syntax and run upstream tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends luajit lua5.1
+          find ForeverAuras* -type f -name '*.lua' -print0 | xargs -0 -n 1 luac5.1 -p
+          luajit tests/run.lua
+      - uses: actions/upload-artifact@v4
+        with:
+          name: retail-zip
+          path: MidnightAuras.zip
+          if-no-files-found: error
+  # //Midnight Adjustment - only the publishing job can write releases. No source code runs here.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: retail-zip
+      - name: Publish Retail download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          tag="retail-$VERSION-${GITHUB_SHA:0:8}"
+          test "$(gh api "repos/$GH_REPO/commits/Midnight" --jq .sha)" = "$GITHUB_SHA" || exit 0
+          if gh release view "$tag" >/dev/null 2>&1; then exit 0; fi
+          gh release create "$tag" MidnightAuras.zip --target "$GITHUB_SHA" --latest \
+            --title "MidnightAuras $VERSION · Retail 12.1.7 preview" \
+            --notes "Download MidnightAuras.zip below. Extract all five ForeverAuras folders together into _retail_/Interface/AddOns. Open /fa outside combat. This preview has automated checks only. [Update guide](https://github.com/$GH_REPO/blob/$GITHUB_SHA/MIDNIGHT.md)."

@@ -158,7 +158,8 @@ do
 end
 
 local constants = {
-  nameRealmFilterDesc = "Enter full character names, including surnames. Separate names with commas; spaces stay part of the name. You can also use Name-Realm or -Realm.",
+  -- //Midnight Adjustment - Retail load options and spellbook APIs.
+  nameRealmFilterDesc = "Enter character names separated by commas. You can also use Name-Realm or -Realm.",
   instanceFilterDeprecated = L["Available in the Conditions tab. This existing trigger filter is kept for compatibility."],
   guildFilterDesc = L["Supports multiple entries, separated by commas. Escape with \\. Prefix with '-' for negation."]
 }
@@ -703,7 +704,8 @@ Private.anim_presets = {
 
 WeakAuras.class_ids = {}
 WeakAuras.classes_sorted = {}
-for _, classID in ipairs({1, 2, 3, 4, 5, 7, 8, 9, 11}) do
+-- //Midnight Adjustment - Retail load options and spellbook APIs.
+for classID = 1, GetNumClasses() do
   local classInfo = C_CreatureInfo.GetClassInfo(classID)
   if classInfo then
     WeakAuras.class_ids[classInfo.classFile] = classInfo.classID
@@ -772,7 +774,8 @@ do
                       local subTreeInfo = C_Traits.GetSubTreeInfo(configId, node.subTreeID)
                       if isThickHide and (not subTreeInfo or issecretvalue(subTreeInfo.isActive) or subTreeInfo.isActive == nil) then
                         rank = nil
-                      elseif not subTreeInfo.isActive then
+                      -- //Midnight Adjustment - Retail load options and spellbook APIs.
+                      elseif not subTreeInfo or issecretvalue(subTreeInfo.isActive) or not subTreeInfo.isActive then
                         rank = 0
                       end
                     end
@@ -1217,6 +1220,15 @@ function Private.ExecEnv.CheckRaidFlags(flags, flagToCheck)
   end
 end
 
+-- //Midnight Adjustment - Retail load options and spellbook APIs.
+local function IsSpellKnown(id, pet)
+  local bank = pet and Enum.SpellBookSpellBank.Pet or Enum.SpellBookSpellBank.Player
+  return C_SpellBook.IsSpellInSpellBook(id, bank, false)
+end
+local IsPlayerSpell = C_SpellBook.IsSpellKnown
+local FindBaseSpellByID = C_Spell.GetBaseSpell or FindBaseSpellByID
+local FindSpellOverrideByID = C_Spell.GetOverrideSpell or FindSpellOverrideByID
+
 -- The two-book checks resolve the base and override once. Single-book
 -- callers use pet to select their book.
 local function IsSpellKnownOrOverridesAndBaseIsKnown(spell, pet, includePet)
@@ -1589,8 +1601,9 @@ Private.load_prototype = {
       init = "arg",
       width = WeakAuras.normalWidth,
       optional = true,
-      enable = false,
-      hidden = true,
+      -- //Midnight Adjustment - Retail load options and spellbook APIs.
+      enable = true,
+      hidden = false,
       events = {"PLAYER_FLAGS_CHANGED"}
     },
     {
@@ -1611,8 +1624,9 @@ Private.load_prototype = {
       init = "arg",
       width = WeakAuras.normalWidth,
       optional = true,
-      enable = false,
-      hidden = true,
+      -- //Midnight Adjustment - Retail load options and spellbook APIs.
+      enable = true,
+      hidden = false,
       events = {"PET_BATTLE_OPENING_START", "PET_BATTLE_CLOSE"}
     },
     {
@@ -1643,8 +1657,9 @@ Private.load_prototype = {
       init = "arg",
       width = WeakAuras.normalWidth,
       optional = true,
-      enable = false,
-      hidden = true,
+      -- //Midnight Adjustment - Retail load options and spellbook APIs.
+      enable = true,
+      hidden = false,
       events = {"WA_DRAGONRIDING_UPDATE"}
     },
     {
@@ -1714,13 +1729,15 @@ Private.load_prototype = {
     },
     {
       name = "class_and_spec",
-      display = L["Player Class"],
+      -- //Midnight Adjustment - Retail load options and spellbook APIs.
+      display = "Class and specialization",
       type = "multiselect",
       values = "spec_types_all",
       init = "arg",
       enable = true,
       hidden = false,
-      events = {"PLAYER_TALENT_UPDATE"},
+      -- //Midnight Adjustment - Retail load options and spellbook APIs.
+      events = {"PLAYER_TALENT_UPDATE", "PLAYER_SPECIALIZATION_CHANGED"},
       sorted = true,
       sortOrder = Private.specs_sorted,
     },
@@ -1754,7 +1771,8 @@ Private.load_prototype = {
         local setup = ("local positiveTrees, negativeTrees = {%s}, {%s}"):format(table.concat(positive, ", "), table.concat(negative, ", "))
         return "Private.ExecEnv.ForeverSpecLoad(positiveTrees, negativeTrees)", setup
       end,
-      desc = "Your specialization is the talent tree with 21 or more points; with several, the one with the most points. Click a tree once to load for it (green), twice to never load for it (red). With only red trees, every other tree loads. Feral Combat includes both builds. Feral Bear has Thick Hide. Feral Cat has no points in Thick Hide.",
+      -- //Midnight Adjustment - Retail load options and spellbook APIs.
+      desc = "Select a Retail specialization. Green includes it and red excludes it. Feral / Guardian covers both Druid specializations.",
     },
     {
       name = "talent",
@@ -2215,9 +2233,10 @@ Private.load_prototype = {
       values = "mythic_plus_affixes",
       init = "arg",
       test = "Private.ExecEnv.CheckMPlusAffixIds(%d, affixes)",
-      enable = false,
-      hidden = true,
-      events = {"CHALLENGE_MODE_START", "CHALLENGE_MODE_COMPLETED"},
+      -- //Midnight Adjustment - Retail load options and spellbook APIs.
+      enable = true,
+      hidden = false,
+      events = {"CHALLENGE_MODE_START", "CHALLENGE_MODE_COMPLETED", "CHALLENGE_MODE_RESET"},
       optional = true,
     },
     {

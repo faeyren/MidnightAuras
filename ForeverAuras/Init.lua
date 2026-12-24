@@ -402,32 +402,29 @@ WeakAuras.buildTime = buildTime
 WeakAuras.newFeatureString = "|TInterface\\OptionsFrame\\UI-OptionsFrame-NewFeatureIcon:0|t"
 WeakAuras.BuildInfo = select(4, GetBuildInfo())
 
-WeakAuras.displayName = "ForeverAuras"
+-- //Midnight Adjustment - Retail client detection and module loading.
+WeakAuras.displayName = "MidnightAuras"
 
 WeakAuras.prettyPrint = function(...)
   print("|cff9900ffForeverAuras:|r ", ...)
 end
-
--- Force enable ForeverAurasCompanion and Archive because some addon managers interfere with it
-C_AddOns.EnableAddOn("ForeverAurasCompanion")
-C_AddOns.EnableAddOn("ForeverAurasArchive")
+-- //Midnight Adjustment - Retail client detection and module loading.
 
 local libsAreOk = true
 function WeakAuras.IsLibsOK()
   return libsAreOk
 end
 
-local clientVersion = GetBuildInfo()
-local isForeverClient = type(clientVersion) == "string" and clientVersion:match("^1%.60%.") ~= nil and WeakAuras.BuildInfo >= 16000 and WeakAuras.BuildInfo < 16100
--- Retail 12.x shares the Forever client's secret-value API, so it is allowed
--- for testing while Forever is down. Forever stays the only supported game.
-local isRetailClient = type(WeakAuras.BuildInfo) == "number" and WeakAuras.BuildInfo >= 120000 and WeakAuras.BuildInfo < 130000
+-- //Midnight Adjustment - Retail client detection and module loading.
+local isRetailClient = WOW_PROJECT_ID == WOW_PROJECT_MAINLINE and type(WeakAuras.BuildInfo) == "number" and WeakAuras.BuildInfo >= 120000 and WeakAuras.BuildInfo < 130000
 WeakAuras.IsRetailClient = function() return isRetailClient end
 
-if not isForeverClient and not isRetailClient then
+-- //Midnight Adjustment - Retail client detection and module loading.
+if not isRetailClient then
   libsAreOk = false
   StaticPopupDialogs["WeakAuras_UNSUPPORTED_CLIENT"] = {
-    text = "ForeverAuras supports World of Warcraft: Forever only.",
+    -- //Midnight Adjustment - Retail client detection and module loading.
+    text = "ForeverAuras requires World of Warcraft Retail 12.x (Midnight).",
     button1 = OKAY,
     timeout = 0,
     whileDead = true,

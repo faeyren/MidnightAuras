@@ -1875,7 +1875,8 @@ function GenericTrigger.LoadDisplays(toLoad, loadEvent, ...)
   end
 
   for event in pairs(eventsToRegister) do
-    if event ~= "COMBAT_LOG_EVENT_UNFILTERED" then
+    -- //Midnight Adjustment - protect trigger and cooldown logic.
+    if event ~= "COMBAT_LOG_EVENT_UNFILTERED" and event ~= "COMBAT_LOG_EVENT" and event ~= "CLEU" then
       xpcall(frame.RegisterEvent, trueFunction, frame, event)
       genericTriggerRegisteredEvents[event] = true;
     end
@@ -2262,7 +2263,10 @@ function GenericTrigger.Add(data, region)
                   end
                 end
               end
-              if isUnitEvent then
+              -- //Midnight Adjustment - protect trigger and cooldown logic.
+              if trueEvent == "CLEU" or trueEvent == "COMBAT_LOG_EVENT_UNFILTERED" or trueEvent == "COMBAT_LOG_EVENT" then
+                warnAboutCLEUEvents = true
+              elseif isUnitEvent then
                 -- not added to trigger_events
               elseif isTrigger then
                 -- not added to trigger_events
@@ -2326,7 +2330,8 @@ function GenericTrigger.Add(data, region)
 
   if warnAboutCLEUEvents then
     Private.AuraWarnings.UpdateWarning(data.uid, "spammy_event_warning", "error",
-                L["|cFFFF0000Support for unfiltered COMBAT_LOG_EVENT_UNFILTERED is deprecated|r\nCOMBAT_LOG_EVENT_UNFILTERED without a filter are disabled as it’s very performance costly.\nFind more information:\nhttps://github.com/WeakAuras/WeakAuras2/wiki/Custom-Triggers#events"])
+                -- //Midnight Adjustment - protect trigger and cooldown logic.
+                "Midnight does not deliver combat log events to addons. Use a supported unit event or a native aura or cooldown display.")
   else
     Private.AuraWarnings.UpdateWarning(data.uid, "spammy_event_warning")
   end
@@ -2811,6 +2816,12 @@ do
             startTimeCooldown, durationCooldown, cooldownBecauseRune, startTimeCharges, durationCharges,
             spellCount, unifiedModRate, modRate, modRateCharges, paused
             = ReadWatchedCooldown(effectiveSpellId, GetRuneDuration(), spellDetail);
+      -- //Midnight Adjustment - protect trigger and cooldown logic.
+      if hasanysecretvalues(charges, maxCharges, startTime, duration, startTimeCooldown, durationCooldown,
+          startTimeCharges, durationCharges, unifiedModRate, modRate, modRateCharges, paused) then
+        spellDetail.cooldownDataMissing = true
+        return
+      end
 
       spellDetail.charges = charges
       spellDetail.chargesMax = maxCharges
@@ -2985,7 +2996,8 @@ do
           local onGCD, since = Private.GetSpellCooldownGCDFlag(effectiveSpellId)
           -- ForeverAuras (dev.104): this frame's cached read of the spell, not a second client query
           local info = onGCD == true and since and now - since < SECRET_MIN_COOLDOWN and Private.GetCachedSpellCooldownInfo(effectiveSpellId)
-          if info and info.isActive == true then ready, gcdGuardSince = false, since end
+          -- //Midnight Adjustment - protect trigger and cooldown logic.
+          if info and not issecretvalue(info.isActive) and info.isActive == true then ready, gcdGuardSince = false, since end
         end
         -- Numeric histories can only change on the public path. Clear them
         -- once on entering restricted tracking, before notifying any listener.
@@ -3085,6 +3097,12 @@ do
         startTimeCooldown, durationCooldown, cooldownBecauseRune, startTimeCharges, durationCharges,
         spellCount, unifiedModRate, modRate, modRateCharges, paused
         = ReadWatchedCooldown(effectiveSpellId, runeDuration, spellDetail, namedEvent);
+      -- //Midnight Adjustment - protect trigger and cooldown logic.
+      if hasanysecretvalues(charges, maxCharges, startTime, duration, startTimeCooldown, durationCooldown,
+          startTimeCharges, durationCharges, unifiedModRate, modRate, modRateCharges, paused) then
+        spellDetail.cooldownDataMissing = true
+        return
+      end
 
       local time = GetTime();
 
@@ -3417,6 +3435,8 @@ do
     end
     cdReadyFrame:RegisterEvent("SPELL_UPDATE_COOLDOWN");
     cdReadyFrame:RegisterEvent("SPELL_UPDATE_CHARGES");
+    -- //Midnight Adjustment - protect trigger and cooldown logic.
+    cdReadyFrame:RegisterEvent("SPELL_UPDATE_USES")
     cdReadyFrame:RegisterEvent("LOSS_OF_CONTROL_ADDED");
     cdReadyFrame:RegisterEvent("LOSS_OF_CONTROL_UPDATE");
     cdReadyFrame:RegisterEvent("SPELL_UPDATE_USABLE")
@@ -3518,7 +3538,8 @@ do
             markSpread = nil
           end
         end
-      elseif(event == "SPELL_UPDATE_COOLDOWN" or event == "SPELL_UPDATE_CHARGES" or event == "RUNE_POWER_UPDATE"
+      -- //Midnight Adjustment - protect trigger and cooldown logic.
+      elseif(event == "SPELL_UPDATE_COOLDOWN" or event == "SPELL_UPDATE_CHARGES" or event == "SPELL_UPDATE_USES" or event == "RUNE_POWER_UPDATE"
         or event == "PLAYER_TALENT_UPDATE" or event == "PLAYER_PVP_TALENT_UPDATE"
         or event == "CHARACTER_POINTS_CHANGED" or event == "RUNE_TYPE_UPDATE")
         or event == "SPELL_UPDATE_USABLE" or event == "WA_SECRET_STATE_UPDATE"
@@ -3935,6 +3956,15 @@ do
 
     local charges, maxCharges, startTimeCharges, durationCharges, modRateCharges = GetSpellCharges(id);
 
+    -- //Midnight Adjustment - protect trigger and cooldown logic.
+    -- An individual field can be secret even when the general restriction query is false.
+    -- Return the opaque tuple for display without comparing it or deriving timer values.
+    if hasanysecretvalues(startTimeCooldown, durationCooldown, enabled, modRate, charges,
+        maxCharges, startTimeCharges, durationCharges, modRateCharges, runeDuration) then
+      return charges, maxCharges, startTimeCooldown, durationCooldown, false,
+        startTimeCooldown, durationCooldown, false, startTimeCharges, durationCharges,
+        GetSpellCount(id), modRate, modRate, modRateCharges, false
+    end
     startTimeCooldown = startTimeCooldown or 0
     durationCooldown = durationCooldown or 0
 
@@ -4356,7 +4386,8 @@ do
 
   local GetOverrideSpell
   do
-    GetOverrideSpell = FindSpellOverrideByID
+    -- //Midnight Adjustment - protect trigger and cooldown logic.
+    GetOverrideSpell = C_Spell.GetOverrideSpell or FindSpellOverrideByID
   end
 
   function Private.ExecEnv.GetEffectiveSpellId(spellId, exactMatch, followoverride)
@@ -4879,7 +4910,8 @@ function Private.ExecEnv.CheckTotemSpellId(spellId, triggerSpellId, followoverri
   end
 
   if followoverride then
-    if spellId == FindSpellOverrideByID(triggerSpellId) then
+    -- //Midnight Adjustment - protect trigger and cooldown logic.
+    if spellId == C_Spell.GetOverrideSpell(triggerSpellId) then
       return true
     end
   end

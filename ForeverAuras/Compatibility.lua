@@ -34,6 +34,8 @@ do
     return (type(key) == "number" or type(key) == "string") and not issecretvalue(key)
   end
   Private.ExecEnv.GetSpellInfo = function(spell)
+    -- //Midnight Adjustment - guard spell or cross-realm identity data.
+    if issecretvalue(spell) then return nil end
     if not Cacheable(spell) then
       if not issecretvalue(spell) and spell == nil then return nil end
       return GetSpellInfoRaw(spell)
@@ -51,6 +53,8 @@ do
     return entry[1], entry[2], entry[3], entry[4], entry[5], entry[6], entry[7], entry[8]
   end
   Private.ExecEnv.GetSpellName = function(spell)
+    -- //Midnight Adjustment - guard spell or cross-realm identity data.
+    if issecretvalue(spell) then return nil end
     if not Cacheable(spell) then
       if not issecretvalue(spell) and spell == nil then return nil end
       return GetSpellNameRaw(spell)
@@ -218,31 +222,24 @@ Private.ExecEnv.CollapseFactionHeader = C_Reputation.CollapseFactionHeader or Co
 Private.ExecEnv.AreLegacyReputationsShown = C_Reputation.AreLegacyReputationsShown or function() return true end
 Private.ExecEnv.GetReputationSortType = C_Reputation.GetReputationSortType or function() return 0 end;
 
-local lastUnitIsUnit = {}
-function Private.ExecEnv.UnitIsUnit(unit1, unit2)
-  if hasanysecretvalues(unit1, unit2) then
-    return false
-  end
-  local res = UnitIsUnit(unit1, unit2)
-  local key = type(unit1) == "string" and type(unit2) == "string" and unit1 .. "\0" .. unit2
-  if issecretvalue(res) then
-    return key and lastUnitIsUnit[key] or false
-  end
-  if key then lastUnitIsUnit[key] = res end
-  return res
+-- //Midnight Adjustment - guard spell or cross-realm identity data.
+-- A unit token may now refer to someone else. Never reuse a restricted comparison.
+function Private.ExecEnv.UnitIsUnit(a, b)
+  if hasanysecretvalues(a, b) then return false end
+  local same = UnitIsUnit(a, b)
+  return not issecretvalue(same) and same or false
 end
 
 function Private.ExecEnv.UnitName(unit)
-  if not unit then
-    return nil
-  end
-  local name, surname = UnitName(unit)
-  if hasanysecretvalues(name, surname) or not name then return nil end
-  -- Forever returns party members' surnames separately; the player's name is already complete.
-  if surname and surname ~= "" then return name .. " " .. surname end
-  return name
+  -- //Midnight Adjustment - guard spell or cross-realm identity data.
+  if issecretvalue(unit) or not unit then return end
+  local name = UnitName(unit)
+  if not issecretvalue(name) then return name end
 end
 
 function Private.ExecEnv.UnitFullName(unit)
-  return Private.ExecEnv.UnitName(unit), select(2, UnitFullName("player"))
+  -- //Midnight Adjustment - guard spell or cross-realm identity data.
+  if issecretvalue(unit) or not unit then return end
+  local name, realm = UnitFullName(unit)
+  if not hasanysecretvalues(name, realm) then return name, realm end
 end

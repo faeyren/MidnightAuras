@@ -95,14 +95,9 @@ Private.talentInfo = {}
 Private.talentInfoByNodeId = {}
 
 function Private.GetTalentConfigID()
-  -- Forever exposes the spec group's combat config; retail (testing only) has
-  -- the active class talent config instead. Neither present: no talent data.
-  if C_SpecializationInfo.GetCombatConfigIDForSpecGroup then
-    local group = C_SpecializationInfo.GetActiveSpecGroup()
-    return C_SpecializationInfo.GetCombatConfigIDForSpecGroup(group)
-  elseif C_ClassTalents and C_ClassTalents.GetActiveConfigID then
-    return C_ClassTalents.GetActiveConfigID()
-  end
+  -- //Midnight Adjustment - use the active Retail talent configuration.
+  local id = C_ClassTalents.GetActiveConfigID()
+  if not issecretvalue(id) and id and id > 0 then return id end
 end
 
 local function ReadTalentConfig(configId)
@@ -119,7 +114,8 @@ local function ReadTalentConfig(configId)
           local definition = entry and entry.definitionID and C_Traits.GetDefinitionInfo(entry.definitionID)
           if definition and definition.spellID then
             local targets = {}
-            for _, edge in ipairs(node.visibleEdges) do
+            -- //Midnight Adjustment - use the active Retail talent configuration.
+            for _, edge in ipairs(node.visibleEdges or {}) do
               local target = C_Traits.GetNodeInfo(configId, edge.targetNode)
               if target and target.entryIDs[1] then
                 tinsert(targets, target.entryIDs[1])

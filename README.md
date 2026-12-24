@@ -1,3 +1,10 @@
+<!-- //Midnight Adjustment - keep the original documentation below for upstream merges. -->
+# MidnightAuras for WoW Retail 12.1.7
+
+[Download MidnightAuras.zip](https://github.com/faeyren/MidnightAuras/releases/latest/download/MidnightAuras.zip) | [Install and update](MIDNIGHT.md) | [Compare Retail changes](https://github.com/faeyren/MidnightAuras/compare/main...Midnight)
+
+Use the release ZIP for all five modules and libraries. The original Forever documentation follows.
+
 # ForeverAuras
 ForeverAuras is a powerful and flexible framework that allows the display of highly customizable graphics on World of Warcraft's user interface to indicate buffs, debuffs, and other relevant information. This addon was created to be a replacement for WeakAuras2 in WoW Forever.
 
