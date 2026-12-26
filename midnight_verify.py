@@ -111,7 +111,11 @@ tinsert = table.insert
                     # Verify the original Forever body outside the marked replacement.
                     # wanted = stock.read(base) if forever else Path(base).read_bytes()
                     from midnight_zone import apply_zone_change
-                    wanted = apply_zone_change(base, norm(stock.read(base))) if forever else Path(base).read_bytes()
+                    if base in {"ForeverAuras/Conditions.lua", "ForeverAuras/SecretAuraConditions.lua"}:
+                        # //Midnight Adjustment - verify the Forever coloring build and unchanged Retail logic.
+                        wanted = Path(base).read_bytes() if forever else stock.read(base)
+                    else:
+                        wanted = apply_zone_change(base, norm(stock.read(base))) if forever else Path(base).read_bytes()
                     require(installed(base).split("/")[0] == folder, path)
                     wanted = norm(convert(base, norm(wanted)))
                     if wanted.startswith(b"-- //Midnight Adjustment - installed module names"):

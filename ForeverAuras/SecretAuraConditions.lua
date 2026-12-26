@@ -705,12 +705,26 @@ local function SetPresentAlpha(native, alpha)
   end
 end
 
+-- // Conditional coloring - Check access to the live aura button and its icon before painting.
+-- Only visual texture writes are eligible during lockdown. Never inspect
+-- presence, enumerate children, or touch a protected/forbidden aura button.
+local function CanPaintIcon(button, data, property)
+  if data.regionType ~= "icon" or (property ~= "color" and property ~= "desaturate")
+      or C_Secrets.ShouldAurasBeSecret() then return false end
+  local frame = button.button
+  if not frame or Display.Busy(frame) then return false end
+  local icon = button.bothFilters and button.bothPicture or button.icon
+  return icon and not Display.Busy(icon)
+end
+
 local function ApplyProperty(button, data, property, value, overrides, setup)
   -- Native aura children deny addon access while aura information is secret.
   -- Sample icons (the preview and the static Missing icon) are the addon's own,
   -- and a button being set up takes its look like any other set-up styling.
   if OwnsDurationColor(data, property) then return end
-  if not setup and not button.preview and (InCombatLockdown() or C_Secrets.ShouldAurasBeSecret()) then return end
+  -- // Conditional coloring - Allow only eligible icon updates through the combat guard.
+  if not setup and not button.preview and (InCombatLockdown() or C_Secrets.ShouldAurasBeSecret())
+      and not CanPaintIcon(button, data, property) then return end
   local index, key = property:match('^sub%.(%d+)%.(.+)$')
   if index then
     index = tonumber(index)
@@ -762,6 +776,9 @@ local function ApplyProperty(button, data, property, value, overrides, setup)
   elseif property == 'desaturate' then
     if data.regionType == 'texture' then
       if button.plainTexture then button.plainTexture.texture:SetDesaturated(value) end
+    -- // Conditional coloring - Pass numeric desaturation directly to the texture.
+    elseif data.regionType == 'icon' and type(value) == 'table' then
+      (button.bothFilters and button.bothPicture or button.icon):SetDesaturation(value[1])
     else (button.bothFilters and button.bothPicture or button.icon):SetDesaturated(value) end
   elseif property == 'displayIcon' and button.icon then
     -- Only reachable for the static Missing sample (Display.missingRootProperties).
@@ -928,7 +945,16 @@ function Display.SetConditionProperty(region, property, ...)
   if not data then return end
   local kind = PropertyType(data, property)
   if not kind then return end
-  local value = kind == 'color' and {...} or ...
+  -- // Conditional coloring - Store restricted desaturation without comparing the number in Lua.
+  -- Keep a restricted number inside a plain container so the override
+  -- bookkeeping only compares the container, never the numeric payload.
+  local value
+  if kind == 'color' or (property == 'desaturate' and data.regionType == 'icon'
+      and (issecretvalue(...) or type(...) == 'number')) then
+    value = {...}
+  else
+    value = ...
+  end
   -- ForeverAuras: the value is recorded even before the display is built,
   -- so a build that follows (one in combat after a reload, whose buttons
   -- are styled only once, in the client's callback) starts from the
@@ -965,8 +991,10 @@ function Display.SetConditionProperty(region, property, ...)
     pendingAppearance[region] = true
   end
   for _, instance in ipairs(native.instances) do
+    -- // Conditional coloring - Apply color and desaturation to accessible icons during lockdown.
     -- These are the live buttons. Missing samples below still paint immediately.
-    if not deferred then
+    if not deferred or (native.data.regionType == "icon" and (property == "color" or property == "desaturate")
+        and not C_Secrets.ShouldAurasBeSecret()) then
       for _, button in ipairs(instance.buttons) do ApplyProperty(button, native.data, property, value, region.secretAuraConditionValues) end
     end
     -- The Missing look follows the same non-aura conditions.
@@ -998,7 +1026,9 @@ local function PaintBaseProperty(native, region, property, saved, missingOnly)
     ApplyProperty(button, native.data, property, value, merged)
   end
   for _, instance in ipairs(native.instances) do
-    if not missingOnly then
+    -- // Conditional coloring - Restore the base appearance on accessible icons when a condition ends.
+    if not missingOnly or (native.data.regionType == "icon" and (property == "color" or property == "desaturate")
+        and not C_Secrets.ShouldAurasBeSecret()) then
       for _, button in ipairs(instance.buttons) do paint(button) end
     end
     local missing = instance.single and instance.single.missing

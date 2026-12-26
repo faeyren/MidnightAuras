@@ -80,7 +80,13 @@ with ZipFile(sys.argv[1]) as release:
                 if path in only_forever:
                     files[path] = guarded(stock, True)
                 elif normalized(files[path]) != normalized(stock):
-                    check(b"//Midnight Adjustment" in files[path], "Unmarked source difference in " + path)
+                    # //Midnight Adjustment - conditional coloring was tested on Forever only.
+                    # Route the branch implementation to Forever and keep Retail on stock.
+                    if path in {"ForeverAuras/Conditions.lua", "ForeverAuras/SecretAuraConditions.lua"}:
+                        check(b"// Conditional coloring" in files[path], "Unmarked condition change in " + path)
+                        stock, files[path] = files[path], stock
+                    else:
+                        check(b"//Midnight Adjustment" in files[path], "Unmarked source difference in " + path)
                     alt = "ForeverClient/" + rel
                     # //Midnight Adjustment //Custom change to limit zone check ticks per second.
                     # Apply the same zone block to Forever without copying Retail-only changes.

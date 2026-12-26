@@ -415,6 +415,11 @@ function PowerCurve.Begin(s, kind)
   if not Readable(s.unit, s.powertype) or type(s.unit) ~= "string" then return end
   if kind == "power" and (s.powertype == nil or s.powertype == 99) then return end
   local max = s.total
+  -- // Conditional coloring - Remember the player maximum for exact thresholds in combat.
+  -- Current power can be secret before the maximum becomes restricted.
+  if s.unit == "player" and Readable(max) and type(max) == "number" and max > 0 then
+    knownMax[MaxKey(kind, s)] = max
+  end
   if not Readable(max) or type(max) ~= "number" or max <= 0 then
     max = knownMax[MaxKey(kind, s)]
   end
@@ -1319,6 +1324,16 @@ local function FindCurveTrigger(check, data)
   end
 end
 
+-- // Conditional coloring - Detect nested cooldown checks so their desaturation rules keep priority.
+local function HasCooldownCheck(check)
+  if not check then return false end
+  if check.variable == "onCooldown" then return true end
+  for _, child in ipairs(check.checks or {}) do
+    if HasCooldownCheck(child) then return true end
+  end
+  return false
+end
+
 local function CurveSetup(data, properties)
   local conditions = data.conditions or {}
   local supported, mixed = {}, {}
@@ -1340,6 +1355,28 @@ local function CurveSetup(data, properties)
     end
   end
 
+  -- // Conditional coloring - Allow icon curves while preserving linked and aura-specific styling.
+  -- Feed only display values to the texture. Never expose a secret comparison
+  -- as an active condition or use it to run actions.
+  local native = Private.BlizzardAuraDisplay.Enabled(data)
+  if native then supported = {} end
+  if data.regionType == "icon" then
+    if native then supported.color = properties.color end
+    supported.desaturate = properties.desaturate
+    for index, condition in ipairs(conditions) do
+      local perAura = native and Private.BlizzardAuraDisplay.ContainsNativeCondition(data, condition.check)
+      local linked = condition.linked or (conditions[index+1] and conditions[index+1].linked)
+      for _, change in ipairs(condition.changes or {}) do
+        local key = change.property
+        if (key == "desaturate" or (native and key == "color")) and
+            (perAura or linked or (key == "desaturate" and HasCooldownCheck(condition.check))) then
+          -- Preserve the existing aura-specific and spell cooldown renderers.
+          supported[key] = nil
+        end
+      end
+    end
+  end
+
   local curveTrigger
   for _, condition in ipairs(conditions) do
     curveTrigger = curveTrigger or FindCurveTrigger(condition.check, data)
@@ -1349,13 +1386,17 @@ end
 
 local function PowerCurveCode(data, properties, allConditionsTemplate)
   Private.AuraWarnings.UpdateWarning(data.uid, "power_curve_conditions", nil)
-  if Private.BlizzardAuraDisplay.Enabled(data) then return end
+  -- // Conditional coloring - Enable power and health curves for Aura (Modern) icons.
+  local native = Private.BlizzardAuraDisplay.Enabled(data)
+  if native and data.regionType ~= "icon" then return end
   local conditions = data.conditions or {}
   local supported, mixed, curveTrigger, kind = CurveSetup(data, properties)
   if not curveTrigger then return end
 
   local function Base(property, propertyData)
     local base = GetBaseProperty(data, property)
+    -- // Conditional coloring - Convert the saved desaturation setting to a numeric curve baseline.
+    if property == "desaturate" then return base and 1 or 0 end
     if propertyData.type == "color" then
       if type(base) ~= "table" then base = supported[property].resetFallback or {1, 1, 1, 1} end
       return {base[1] or 1, base[2] or 1, base[3] or 1, base[4] or 1}
@@ -1377,6 +1418,8 @@ local function PowerCurveCode(data, properties, allConditionsTemplate)
       local propertyData = property and properties[property]
       if propertyData and supported[property] and not mixed[property] then
         local value = change.value
+        -- // Conditional coloring - Convert the power or health rule to a numeric desaturation amount.
+        if property == "desaturate" and type(value) == "boolean" then value = value and 1 or 0 end
         if propertyData.type == "number" then value = tonumber(value) end
         if propertyData.type == "color" and type(value) ~= "table" then value = nil end
         if value ~= nil then
@@ -1395,8 +1438,9 @@ local function PowerCurveCode(data, properties, allConditionsTemplate)
     plan.steps[#plan.steps + 1] = step
   end
 
+  -- // Conditional coloring - Explain which visual changes restricted power and health can drive.
   Private.AuraWarnings.UpdateWarning(data.uid, "power_curve_conditions", limited and "info" or nil,
-    limited and L["While Power and Health are secret, their conditions can only change Alpha and Color."] or nil)
+    limited and (native and "Restricted power and health support icon color and desaturation only, when the icon is accessible." or "Restricted power and health support alpha, color and icon desaturation.") or nil)
   if not next(plan.props) then return end
 
   Private.ExecEnv.conditionHelpers[data.uid] = Private.ExecEnv.conditionHelpers[data.uid] or {}
@@ -1460,7 +1504,9 @@ end
 
 local function TimerCurveCode(data, properties, allConditionsTemplate)
   Private.AuraWarnings.UpdateWarning(data.uid, "timer_curve_conditions", nil)
-  if Private.BlizzardAuraDisplay.Enabled(data) then return end
+  -- // Conditional coloring - Enable remaining-time curves for Aura (Modern) icons.
+  local native = Private.BlizzardAuraDisplay.Enabled(data)
+  if native and data.regionType ~= "icon" then return end
   local conditions = data.conditions or {}
   local timerTrigger
   for _, condition in ipairs(conditions) do
@@ -1468,10 +1514,14 @@ local function TimerCurveCode(data, properties, allConditionsTemplate)
   end
   if not timerTrigger then return end
   local supported, mixed = CurveSetup(data, properties)
-  local handled, forced = StyledTextProperties(data)
+  -- // Conditional coloring - Leave native timer text under the aura renderer’s control.
+  local handled, forced = {}, {}
+  if not native then handled, forced = StyledTextProperties(data) end
 
   local function Base(property, propertyData)
     local base = GetBaseProperty(data, property)
+    -- // Conditional coloring - Use the saved desaturation as the timer curve baseline.
+    if property == "desaturate" then return base and 1 or 0 end
     if propertyData.type == "color" then
       if type(base) ~= "table" then base = supported[property].resetFallback or {1, 1, 1, 1} end
       return {base[1] or 1, base[2] or 1, base[3] or 1, base[4] or 1}
@@ -1503,6 +1553,8 @@ local function TimerCurveCode(data, properties, allConditionsTemplate)
         step.visible[property] = change.value and true or false
       elseif propertyData and supported[property] and not mixed[property] and not powerProps[property] then
         local value = change.value
+        -- // Conditional coloring - Convert timer rules to numeric desaturation amounts.
+        if property == "desaturate" and type(value) == "boolean" then value = value and 1 or 0 end
         if propertyData.type == "number" then value = tonumber(value) end
         if propertyData.type == "color" and type(value) ~= "table" then value = nil end
         if value ~= nil then
@@ -1526,8 +1578,9 @@ local function TimerCurveCode(data, properties, allConditionsTemplate)
   local trigger = type(entry) == "table" and entry.trigger
   local restricted = type(trigger) == "table" and (trigger.type == "spell" or trigger.event == "Cast")
   limited = limited and restricted
+  -- // Conditional coloring - Describe timer styling limits for each display type.
   Private.AuraWarnings.UpdateWarning(data.uid, "timer_curve_conditions", limited and "info" or nil,
-    limited and L["While the remaining time is secret, Remaining Time conditions can only change Alpha and Color, and color or hide a timer text, and cannot use Else If."] or nil)
+    limited and (native and "Restricted timers support accessible icon color and desaturation. Else If is unavailable." or "Restricted timers support alpha, color, icon desaturation and timer text styling. Else If is unavailable.") or nil)
   if not next(plan.props) and not next(plan.forced) then return end
 
   Private.ExecEnv.conditionHelpers[data.uid] = Private.ExecEnv.conditionHelpers[data.uid] or {}
@@ -1597,7 +1650,11 @@ function Private.CurveCombatReport(data, triggernum)
   local kind = CurveTriggerKind(data, triggernum)
   if not kind then return end
   local report = {works = {}, notes = {}, fails = {}}
-  if Private.BlizzardAuraDisplay.Enabled(data) then return report end
+  -- // Conditional coloring - Report live aura button restrictions in the combat summary.
+  if Private.BlizzardAuraDisplay.Enabled(data) then
+    if data.regionType ~= "icon" then return report end
+    report.notes[#report.notes+1] = "Live aura icons can defer color and desaturation while Blizzard restricts their buttons."
+  end
   local properties = Private.GetProperties(data) or {}
   local templates = Private.GetTriggerConditions(data)
   templates[-1] = Private.GetGlobalConditions(data)
@@ -1683,8 +1740,9 @@ function Private.CurveCombatReport(data, triggernum)
           local propertyData = property and properties[property]
           if propertyData then
             local value = change.value
+            -- // Conditional coloring - Recognize both checked and unchecked desaturation settings.
             local ok = supported[property] and not mixed[property]
-              and ((propertyData.type == "number" and tonumber(value)) or (propertyData.type == "color" and type(value) == "table"))
+              and ((property == "desaturate" and type(value) == "boolean") or (propertyData.type == "number" and tonumber(value)) or (propertyData.type == "color" and type(value) == "table"))
             local list = ok and good or bad
             local name = PropertyName(propertyData, property)
             if mixed[property] and supported[property] then name = name .. " (also set by a Boolean condition)" end
@@ -2182,6 +2240,15 @@ local function ConstructConditionFunction(data)
             end
           end
         end
+      end
+      -- // Conditional coloring - Keep curve-driven colors and desaturation active until the input becomes readable.
+      -- A curve owns its output while the input is restricted. An exact
+      -- threshold match is deliberately never represented by a Lua boolean.
+      local helpers = Private.ExecEnv.conditionHelpers[data.uid]
+      if powerCurve and helpers.powerCurve.props[baseProperty] then
+        controllers[#controllers + 1] = "region.powerCurveActive"
+      elseif timerCurve and helpers.timerCurve.props[baseProperty] then
+        controllers[#controllers + 1] = "region.timerCurveActive"
       end
       local controlled = #controllers > 0 and table.concat(controllers, " or ") or "false"
       table.insert(ret, "    if " .. controlled .. " then\n")
