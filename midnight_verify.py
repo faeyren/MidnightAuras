@@ -111,8 +111,13 @@ tinsert = table.insert
                     # Verify the original Forever body outside the marked replacement.
                     # wanted = stock.read(base) if forever else Path(base).read_bytes()
                     from midnight_zone import apply_zone_change
-                    if base in {"ForeverAuras/Conditions.lua", "ForeverAuras/SecretAuraConditions.lua"}:
-                        # //Midnight Adjustment - verify the Forever coloring build and unchanged Retail logic.
+                    # //conditional desaturation fix - Verify the Forever changes and preserve the stock Retail versions.
+                    if base in {
+                        "ForeverAuras/Conditions.lua",
+                        "ForeverAuras/SecretAuraConditions.lua",
+                        "ForeverAuras/SecretAuraSingle.lua",
+                        "ForeverAuras/RegionTypes/Icon.lua",
+                    }:
                         wanted = Path(base).read_bytes() if forever else stock.read(base)
                     else:
                         wanted = apply_zone_change(base, norm(stock.read(base))) if forever else Path(base).read_bytes()

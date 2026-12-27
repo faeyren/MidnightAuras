@@ -586,8 +586,20 @@ end
 
 -- Draws the display's idle look on the static sample in the Missing clip.
 -- gates: the region's condition gates (SecretAuraConditions.lua).
-function Display.StyleMissingIcon(native, data, gates)
-  if native.icon then native.icon:SetDesaturated(data.desaturate == true) end
+-- //conditional desaturation fix - Preserve the active checkbox or curve across sample redraws.
+-- Rebinding a sample must not erase the resource curve applied by StyleNative.
+function Display.StyleMissingIcon(native, data, gates, overrides)
+  if native.icon then
+    local gray = overrides and overrides.desaturate
+    if type(gray) == "table" then
+      if gray.byAura then gray = gray.missing end
+      native.icon:SetDesaturation(gray[1])
+    elseif gray ~= nil then
+      native.icon:SetDesaturated(gray)
+    else
+      native.icon:SetDesaturated(data.desaturate == true)
+    end
+  end
   -- A removed "Aura Missing" alpha condition restores the full sample.
   native.conditionAlpha = nil
   Display.SetMissingVisible(native, native.visibleAlpha or 1)
@@ -735,7 +747,8 @@ local function StyleMissing(missing, region, data)
   -- Leave this row ordinary if its selected picture is not ready.
   if not icon then error("target fallback picture unavailable", 0) end
   Display.FillSampleBindings(native.button, icon, list and list.name or info and info.name or "", data, false)
-  Display.StyleMissingIcon(native, data, region.secretAuraGates)
+  -- //conditional desaturation fix - Pass the current appearance when refreshing the missing icon.
+  Display.StyleMissingIcon(native, data, region.secretAuraGates, region.secretAuraConditionValues)
 end
 
 -- The native button continues to own the icon and timer. Its unused stack

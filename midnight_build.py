@@ -80,10 +80,14 @@ with ZipFile(sys.argv[1]) as release:
                 if path in only_forever:
                     files[path] = guarded(stock, True)
                 elif normalized(files[path]) != normalized(stock):
-                    # //Midnight Adjustment - conditional coloring was tested on Forever only.
-                    # Route the branch implementation to Forever and keep Retail on stock.
-                    if path in {"ForeverAuras/Conditions.lua", "ForeverAuras/SecretAuraConditions.lua"}:
-                        check(b"// Conditional coloring" in files[path], "Unmarked condition change in " + path)
+                    # //conditional desaturation fix - Route the four changed implementations to Forever only.
+                    if path in {
+                        "ForeverAuras/Conditions.lua",
+                        "ForeverAuras/SecretAuraConditions.lua",
+                        "ForeverAuras/SecretAuraSingle.lua",
+                        "ForeverAuras/RegionTypes/Icon.lua",
+                    }:
+                        check(b"//conditional desaturation fix" in files[path], "Unmarked condition change in " + path)
                         stock, files[path] = files[path], stock
                     else:
                         check(b"//Midnight Adjustment" in files[path], "Unmarked source difference in " + path)

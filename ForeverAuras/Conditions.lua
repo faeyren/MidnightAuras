@@ -1384,6 +1384,109 @@ local function CurveSetup(data, properties)
   return supported, mixed, curveTrigger, curveTrigger and CurveTriggerKind(data, curveTrigger)
 end
 
+-- //conditional desaturation fix - Compile the saved rules in order, including explicit false values.
+-- Compile the existing Desaturate checkbox in the saved condition order.
+-- The ordinary condition engine owns readable values. Curves are only
+-- needed when Blizzard restricts the input and no shared plan handles it.
+local function CompileDesaturate(data, templates, reportOnly)
+  if data.regionType ~= "icon" then return end
+  local helpers = Private.ExecEnv.conditionHelpers[data.uid]
+  if not reportOnly and helpers and ((helpers.powerCurve and helpers.powerCurve.props.desaturate)
+      or (helpers.timerCurve and helpers.timerCurve.props.desaturate)) then return end
+  local rules, source = {}, nil
+  for i, condition in ipairs(data.conditions) do
+    for _, change in ipairs(condition.changes or {}) do
+      if change.property == "desaturationFromBoolean" then return end
+      if change.property == "desaturate" then
+        if condition.linked or (data.conditions[i+1] and data.conditions[i+1].linked)
+            or type(change.value) ~= "boolean" or HasCooldownCheck(condition.check) then return end
+        local trigger = FindCurveTrigger(condition.check, data)
+        if trigger and source and trigger ~= source then return end
+        source = source or trigger
+        rules[i] = change.value
+      end
+    end
+  end
+  if not source then return end
+  local kind = CurveTriggerKind(data, source)
+  local display = Private.BlizzardAuraDisplay
+  local native = display.Enabled(data)
+  local live, missing, restore = {}, {}, {}
+  local separate = false
+  for i, condition in ipairs(data.conditions) do
+    if rules[i] ~= nil then
+      local check = condition.check
+      local child, auraKind, operator
+      if native then
+        child, auraKind, operator = display.CombinationNative(data, check)
+        if child then
+          local rest = {variable = operator, checks = {}}
+          for _, part in ipairs(check.checks) do
+            if part ~= child then rest.checks[#rest.checks+1] = part end
+          end
+          check = rest
+        elseif display.ContainsNativeCondition(data, check) then
+          auraKind = display.NativeConditionKind(data, check)
+          if auraKind ~= "faAuraPresent" and auraKind ~= "faAuraMissing" then return end
+          check = nil
+        end
+      end
+      local expr
+      if check and FindCurveTrigger(check, data) then
+        local usesResource
+        expr, usesResource = PowerCurveExpression(data, check, templates, source, kind)
+        if not usesResource then return end
+      elseif child then
+        expr = PowerCurveExpression(data, check, templates, source, kind)
+        if not expr and #check.checks > 0 then return end
+        expr = expr or (operator == "AND" and "PC.ALL" or "PC.NONE")
+      else
+        expr = ("(newActiveConditions[%d] and PC.ALL or PC.NONE)"):format(i)
+      end
+      local a, b = expr, expr
+      if auraKind then
+        -- The game selects the visible artwork. Compute both appearances
+        -- from the user's operator without reading the actual aura state.
+        separate = true
+        if not child then a, b = "PC.ALL", "PC.NONE"
+        elseif operator == "OR" then a = "PC.ALL"
+        else b = "PC.NONE" end
+        if auraKind == "faAuraMissing" then a, b = b, a end
+      end
+      local amount = rules[i] and 1 or 0
+      live[#live+1] = ("{%s,%d}"):format(a, amount)
+      missing[#missing+1] = ("{%s,%d}"):format(b, amount)
+      restore[#restore+1] = ("if newActiveConditions[%d] then propertyChanges.desaturate = %s end"):format(i, tostring(rules[i]))
+    end
+  end
+  if reportOnly then return rules, source end
+  local function evaluate(steps)
+    return ("PC.Evaluate(ctx, PC.Pieces(%d, {%s}))"):format(data.desaturate and 1 or 0, table.concat(steps, ","))
+  end
+  local result = evaluate(live)
+  if separate then
+    result = "{byAura=true, present={" .. result .. "}, missing={" .. evaluate(missing) .. "}}"
+  end
+  return ([=[
+  do
+    local PC = Private.ExecEnv.PowerCurve
+    local resource = state[%d]
+    local ctx = not hideRegion and PC.IsSecret(resource, %q) and PC.Begin(resource, %q)
+    if ctx then
+      propertyChanges.desaturate = %s
+      region.faGrayCurve = true
+    else
+      PC.Remember(resource, %q)
+      if region.faGrayCurve then
+        region.faGrayCurve = nil
+        propertyChanges.desaturate = %s
+        %s
+      end
+    end
+  end
+]=]):format(source, kind, kind, result, kind, tostring(data.desaturate == true), table.concat(restore, "\n        "))
+end
+
 local function PowerCurveCode(data, properties, allConditionsTemplate)
   Private.AuraWarnings.UpdateWarning(data.uid, "power_curve_conditions", nil)
   -- // Conditional coloring - Enable power and health curves for Aura (Modern) icons.
@@ -1660,6 +1763,8 @@ function Private.CurveCombatReport(data, triggernum)
   templates[-1] = Private.GetGlobalConditions(data)
   local supported, mixed, curveTrigger = CurveSetup(data, properties)
   local other = curveTrigger and curveTrigger ~= triggernum
+  -- //conditional desaturation fix - Check whether the desaturation rule has its own resource curve.
+  local grayRules, graySource = CompileDesaturate(data, templates, true)
 
   local trigger = data.triggers[triggernum].trigger
   local prototype = Private.event_prototypes[trigger.event]
@@ -1727,8 +1832,12 @@ function Private.CurveCombatReport(data, triggernum)
       if (trigger.unit or "player") ~= "player" and UsesAbsoluteCurveValue(condition.check, triggernum, kind) then
         report.fails[#report.fails + 1] = label .. " (exact " .. word .. " and " .. word .. " Deficit need Max " .. word
           .. ", which the game only shows for you; use " .. word .. " (%) instead)"
+      -- //conditional desaturation fix - Report independent checkbox rules as supported.
+      elseif grayRules and grayRules[conditionNumber] ~= nil and graySource == triggernum and #condition.changes == 1 then
+        report.conditionsWork = true
       elseif other then
-        report.fails[#report.fails + 1] = label .. " (only one Power or Health trigger per aura can be checked in combat)"
+        -- //conditional desaturation fix - Explain conflicts on the affected property.
+        report.fails[#report.fails + 1] = label .. " (this property already uses a different Power or Health trigger)"
       elseif linked then
         report.fails[#report.fails + 1] = label .. " (Else If conditions can't be checked in combat)"
       elseif not expression then
@@ -2197,6 +2306,10 @@ local function ConstructConditionFunction(data)
   local timerCurve = TimerCurveCode(data, properties, allConditionsTemplate)
   if timerCurve then table.insert(ret, timerCurve) end
 
+  -- //conditional desaturation fix - Evaluate the checkbox independently of the tint.
+  local grayCode = CompileDesaturate(data, allConditionsTemplate)
+  if grayCode then table.insert(ret, grayCode) end
+
   -- Last apply changes to region
   for property, _  in pairs(usedProperties) do
     local propertyData = properties and properties[property]
@@ -2249,6 +2362,10 @@ local function ConstructConditionFunction(data)
         controllers[#controllers + 1] = "region.powerCurveActive"
       elseif timerCurve and helpers.timerCurve.props[baseProperty] then
         controllers[#controllers + 1] = "region.timerCurveActive"
+      end
+      -- //conditional desaturation fix - Keep the visual override active while the resource is restricted.
+      if grayCode and baseProperty == "desaturate" then
+        controllers[#controllers + 1] = "region.faGrayCurve"
       end
       local controlled = #controllers > 0 and table.concat(controllers, " or ") or "false"
       table.insert(ret, "    if " .. controlled .. " then\n")

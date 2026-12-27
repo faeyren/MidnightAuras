@@ -708,23 +708,55 @@ end
 -- // Conditional coloring - Check access to the live aura button and its icon before painting.
 -- Only visual texture writes are eligible during lockdown. Never inspect
 -- presence, enumerate children, or touch a protected/forbidden aura button.
+-- //conditional desaturation fix - Allow desaturation to update independently of color.
+-- Aura data can be secret while an icon still accepts a visual update.
+local function IconUpdateAllowed(data, property)
+  return data.regionType == "icon" and (property == "desaturate"
+      or (property == "color" and not C_Secrets.ShouldAurasBeSecret()))
+end
+
 local function CanPaintIcon(button, data, property)
-  if data.regionType ~= "icon" or (property ~= "color" and property ~= "desaturate")
-      or C_Secrets.ShouldAurasBeSecret() then return false end
+  -- //conditional desaturation fix - Check the requested property before accessing a live icon.
+  if not IconUpdateAllowed(data, property) then return false end
   local frame = button.button
   if not frame or Display.Busy(frame) then return false end
   local icon = button.bothFilters and button.bothPicture or button.icon
   return icon and not Display.Busy(icon)
 end
 
+-- //conditional desaturation fix - Apply grayscale only to accessible textures during combat.
+-- Pass curve output directly to the texture. A denied write stays queued
+-- for the existing post-combat refresh.
+local function PaintCombatDesaturation(button, data, value)
+  if not CanPaintIcon(button, data, "desaturate") then return end
+  local icon = button.bothFilters and button.bothPicture or button.icon
+  if type(value) == "table" then
+    icon:SetDesaturation(value[1])
+  else
+    icon:SetDesaturated(value)
+  end
+end
+
 local function ApplyProperty(button, data, property, value, overrides, setup)
   -- Native aura children deny addon access while aura information is secret.
   -- Sample icons (the preview and the static Missing icon) are the addon's own,
   -- and a button being set up takes its look like any other set-up styling.
+  -- //conditional desaturation fix - Use the appropriate precomputed look for each icon.
+  -- The two looks are precomputed from the rule. Blizzard decides which
+  -- button is visible. Never read an aura's presence or a curve result.
+  if property == "desaturate" and type(value) == "table" and value.byAura then
+    if button.preview then value = value.missing else value = value.present end
+  end
   if OwnsDurationColor(data, property) then return end
   -- // Conditional coloring - Allow only eligible icon updates through the combat guard.
-  if not setup and not button.preview and (InCombatLockdown() or C_Secrets.ShouldAurasBeSecret())
-      and not CanPaintIcon(button, data, property) then return end
+  -- //conditional desaturation fix - Leave denied writes for the existing refresh.
+  if not setup and not button.preview and (InCombatLockdown() or C_Secrets.ShouldAurasBeSecret()) then
+    if property == "desaturate" and data.regionType == "icon" then
+      pcall(PaintCombatDesaturation, button, data, value)
+      return
+    end
+    if not CanPaintIcon(button, data, property) then return end
+  end
   local index, key = property:match('^sub%.(%d+)%.(.+)$')
   if index then
     index = tonumber(index)
@@ -869,6 +901,43 @@ end
 -- (RefreshConditionAppearance after combat).
 local pendingAppearance = setmetatable({}, {__mode = "k"})
 
+-- //conditional desaturation fix - Recompute grayscale when a public part of a combined condition changes.
+-- Re-evaluate only the declared Present look when a public All/Any check
+-- changes. Blizzard still controls which buttons are visible.
+local function RefreshGatedDesaturation(region, native, index)
+  local data = native.data
+  if data.regionType ~= "icon" then return end
+  local conditions = data.conditions or {}
+  local changed = conditions[index]
+  if not changed or Display.ConditionKind(data, changed) ~= "faAuraPresent" then return end
+  local affects
+  for _, change in ipairs(changed.changes or {}) do
+    if change.property == "desaturate" then affects = true break end
+  end
+  if not affects then return end
+  local present
+  for i, rule in ipairs(conditions) do
+    if region.secretAuraGates[i] ~= false and Display.ConditionKind(data, rule) == "faAuraPresent" then
+      for _, change in ipairs(rule.changes or {}) do
+        if change.property == "desaturate" and Display.NativeConditionAllowsProperty(data, rule.check, "desaturate") then
+          present = change.value
+        end
+      end
+    end
+  end
+  local overrides = region.secretAuraConditionValues
+  local value = overrides and overrides.desaturate
+  if value == nil then value = present end
+  if value == nil then value = data.desaturate == true end
+  for _, instance in ipairs(native.instances) do
+    for _, button in ipairs(instance.buttons) do
+      button.kindConditionValues = button.kindConditionValues or {}
+      button.kindConditionValues.desaturate = present
+      ApplyProperty(button, data, "desaturate", value, overrides)
+    end
+  end
+end
+
 function Display.SetConditionGate(region, index, on)
   region.secretAuraGates = region.secretAuraGates or {}
   if region.secretAuraGates[index] == on then return end
@@ -879,6 +948,8 @@ function Display.SetConditionGate(region, index, on)
   if InCombatLockdown() or C_Secrets.ShouldAurasBeSecret() then
     region.secretAuraPresentDirty = true
     pendingAppearance[region] = true
+    -- //conditional desaturation fix - Refresh the checkbox when a gate changes during combat.
+    RefreshGatedDesaturation(region, native, index)
   else
     Display.RestyleButtons(region)
   end
@@ -993,8 +1064,8 @@ function Display.SetConditionProperty(region, property, ...)
   for _, instance in ipairs(native.instances) do
     -- // Conditional coloring - Apply color and desaturation to accessible icons during lockdown.
     -- These are the live buttons. Missing samples below still paint immediately.
-    if not deferred or (native.data.regionType == "icon" and (property == "color" or property == "desaturate")
-        and not C_Secrets.ShouldAurasBeSecret()) then
+    -- //conditional desaturation fix - Update eligible live icons while layout work is deferred.
+    if not deferred or IconUpdateAllowed(native.data, property) then
       for _, button in ipairs(instance.buttons) do ApplyProperty(button, native.data, property, value, region.secretAuraConditionValues) end
     end
     -- The Missing look follows the same non-aura conditions.
@@ -1027,8 +1098,8 @@ local function PaintBaseProperty(native, region, property, saved, missingOnly)
   end
   for _, instance in ipairs(native.instances) do
     -- // Conditional coloring - Restore the base appearance on accessible icons when a condition ends.
-    if not missingOnly or (native.data.regionType == "icon" and (property == "color" or property == "desaturate")
-        and not C_Secrets.ShouldAurasBeSecret()) then
+    -- //conditional desaturation fix - Restore eligible icons when the condition stops matching.
+    if not missingOnly or IconUpdateAllowed(native.data, property) then
       for _, button in ipairs(instance.buttons) do paint(button) end
     end
     local missing = instance.single and instance.single.missing

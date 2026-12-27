@@ -584,7 +584,8 @@ local function modify(parent, region, data)
   region.texYOffset = data.texYOffset or 0
   region:UpdateSize()
 
-  icon:SetDesaturation(data.desaturate and 1 or 0);
+  -- //conditional desaturation fix - Use the saved checkbox as the initial state.
+  icon:SetDesaturated(data.desaturate == true);
 
   ConfigureCooldownPing(region, data)
 
@@ -777,8 +778,10 @@ local function modify(parent, region, data)
     region.cdmLastDesaturation = b
     if region.cdmForcedDesaturation then
       icon:SetDesaturation(1)
+    -- //conditional desaturation fix - Preserve the original boolean setter.
     elseif type(b) == "boolean" then
-      icon:SetDesaturation(b and 1 or 0);
+      -- //conditional desaturation fix - Leave numeric curve results on the numeric setter.
+      icon:SetDesaturated(b);
     elseif type(b) == "number" then
       icon:SetDesaturation(b);
     else
